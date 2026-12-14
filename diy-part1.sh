@@ -28,5 +28,3 @@ echo '=========Add passwall feeds source OK!========='
 # sed -i '/helloworld/d' feeds.conf.default
 sed -i '/^src-git.* helloworld /d' feeds.conf.default
 
-#  更新所有 feeds
-./scripts/feeds update -a
