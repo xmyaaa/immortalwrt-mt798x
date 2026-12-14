@@ -15,32 +15,35 @@
 #limitations under the License.
 
 # 在 feeds install 和 .config 就位之后运行（工作目录：openwrt 源码根目录）
-echo '替换jerrykuku的luci argon主题'
-# rm -rf feeds/luci/themes/luci-theme-argon
-# git clone -b master --single-branch https://github.com/jerrykuku/luci-theme-argon feeds/luci/themes/luci-theme-argon
-echo '=========Replace luci theme argon OK!========='
+# 1. 添加 Passwall 源到 feeds.conf.default
+grep -qxF 'src-git passwall_packages https://github.com' feeds.conf.default || \
+  sed -i '1i src-git passwall_packages https://github.com' feeds.conf.default
+grep -qxF 'src-git passwall_luci https://github.com' feeds.conf.default || \
+  sed -i '1i src-git passwall_luci https://github.com' feeds.conf.default
 
+# 2. 更新所有 feeds
+./scripts/feeds update -a
+
+# 3. 替换 Golang 和 Rust（必须在 update 之后、install 之前）
 echo '替换golang到1.27.x'
 rm -rf feeds/packages/lang/golang
-git clone -b 27.x --single-branch https://github.com/sbwml/packages_lang_golang feeds/packages/lang/golang
-echo '=========Replace golang OK!========='
-
-echo '替换Passwall软件'
-rm -rf feeds/luci/applications/luci-app-passwall/*
-git clone -b main --single-branch https://github.com/xiaorouji/openwrt-passwall passwall
-mv passwall/luci-app-passwall/* feeds/luci/applications/luci-app-passwall/
-rm -rf passwall
-echo '=========Replace passwall source OK!========='
+git clone --depth=1 -b 27.x --single-branch https://github.com feeds/packages/lang/golang
 
 echo '升级 Rust 语言环境到 1.95.x'
 rm -rf feeds/packages/lang/rust
 git clone --depth=1 -b 1.95.x --single-branch https://github.com/yangxu52/openwrt-rust-backports feeds/packages/lang/rust
-echo '<<< Completed Replace Rust 1.95.x <<<'
+echo '<<< Completed Replace Golang & Rust <<<'
 
-echo '刷新本地软件源索引'
-./scripts/feeds update -i packages
-./scripts/feeds update -i luci
+# 4. 安装 feeds（Passwall 必须加 -f 强制覆盖官方旧包）
+./scripts/feeds install -a -f -p passwall_packages
+./scripts/feeds install -a -f -p passwall_luci
+./scripts/feeds install -a
 
 echo '修改路由器默认后台 IP 为 192.168.10.1'
 sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 echo '=========Alert Default IP OK!========='
+
+# 5. 复制你的 .config 到根目录后，刷新配置索引
+make defconfig
+
+
