@@ -32,8 +32,11 @@ mv passwall/luci-app-passwall/* feeds/luci/applications/luci-app-passwall/
 rm -rf passwall
 echo '=========Replace passwall source OK!========='
 
+echo '升级 Rust 语言环境到 1.95.x'
+rm -rf feeds/packages/lang/rust
+git clone --depth=1 -b 1.95.x --single-branch https://github.com/yangxu52/openwrt-rust-backports feeds/packages/lang/rust
+echo '<<< Completed Replace Rust 1.95.x <<<'
 
-echo '修改Passwall检测规则'
-# sed -i 's/socket" "iptables-mod-//g' feeds/luci/applications/luci-app-passwall/root/usr/share/passwall/app.sh
-echo '=========ALTER passwall denpendcies check OK!========='
-
+echo '刷新本地软件源索引'
+./scripts/feeds update -i packages
+./scripts/feeds update -i luci
