@@ -36,10 +36,8 @@ rm -rf "$pw_tmp"
 trap - EXIT
 echo '=========Replace passwall source OK!========='
 
-#  安装 feeds（Passwall 必须加 -f 强制覆盖官方旧包）
-./scripts/feeds install -a -f -p passwall_packages
-./scripts/feeds install -a -f -p passwall_luci
-./scripts/feeds install -a
+./scripts/feeds update -i packages
+./scripts/feeds update -i luci
 
 echo '修改路由器默认后台 IP 为 192.168.10.1'
 sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
