@@ -25,6 +25,6 @@ grep -qxF 'src-git-full passwall_packages https://github.com/Openwrt-Passwall/op
 echo '=========Add passwall feeds source OK!========='
 
 # 删除现存 helloworld
-# sed -i '/helloworld/d' feeds.conf.default
-sed -i '/^src-git.* helloworld /d' feeds.conf.default
+sed -i '/helloworld/d' feeds.conf.default
+# sed -i '/^src-git.* helloworld /d' feeds.conf.default
 
