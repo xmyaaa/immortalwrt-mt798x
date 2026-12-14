@@ -15,13 +15,7 @@
 #limitations under the License.
 
 # 在 feeds install 和 .config 就位之后运行（工作目录：openwrt 源码根目录）
-# 1. 添加 Passwall 源到 feeds.conf.default
-grep -qxF 'src-git passwall_packages https://github.com' feeds.conf.default || \
-  sed -i '1i src-git passwall_packages https://github.com' feeds.conf.default
-grep -qxF 'src-git passwall_luci https://github.com' feeds.conf.default || \
-  sed -i '1i src-git passwall_luci https://github.com' feeds.conf.default
-
-# 3. 替换 Golang 和 Rust（必须在 update 之后、install 之前）
+#  替换 Golang 和 Rust（必须在 update 之后、install 之前）
 echo '替换golang到1.27.x'
 rm -rf feeds/packages/lang/golang
 git clone --depth=1 -b 27.x --single-branch https://github.com feeds/packages/lang/golang
@@ -31,7 +25,18 @@ rm -rf feeds/packages/lang/rust
 git clone --depth=1 -b 1.95.x --single-branch https://github.com/yangxu52/openwrt-rust-backports feeds/packages/lang/rust
 echo '<<< Completed Replace Golang & Rust <<<'
 
-# 4. 安装 feeds（Passwall 必须加 -f 强制覆盖官方旧包）
+echo '替换Passwall软件'
+pw_tmp="$(mktemp -d)"
+trap 'rm -rf "$pw_tmp"' EXIT
+git clone --depth=1 -b main --single-branch https://github.com/Openwrt-Passwall/openwrt-passwall "$pw_tmp/openwrt-passwall"
+test -d "$pw_tmp/openwrt-passwall/luci-app-passwall"
+rm -rf feeds/luci/applications/luci-app-passwall
+cp -a "$pw_tmp/openwrt-passwall/luci-app-passwall" feeds/luci/applications/
+rm -rf "$pw_tmp"
+trap - EXIT
+echo '=========Replace passwall source OK!========='
+
+#  安装 feeds（Passwall 必须加 -f 强制覆盖官方旧包）
 ./scripts/feeds install -a -f -p passwall_packages
 ./scripts/feeds install -a -f -p passwall_luci
 ./scripts/feeds install -a
@@ -40,7 +45,7 @@ echo '修改路由器默认后台 IP 为 192.168.10.1'
 sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 echo '=========Alert Default IP OK!========='
 
-# 5. 复制你的 .config 到根目录后，刷新配置索引
+echo '刷新本地软件源索引'
 make defconfig
 
 
