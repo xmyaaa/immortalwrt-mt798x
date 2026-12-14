@@ -14,6 +14,7 @@
 #See the License for the specific language governing permissions and
 #limitations under the License.
 
+在 feeds update 之前运行（工作目录：openwrt 源码根目录）
 echo '添加Passwall依赖feeds'
 grep -qxF 'src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main' feeds.conf.default || \
   sed -i '1i src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main' feeds.conf.default
