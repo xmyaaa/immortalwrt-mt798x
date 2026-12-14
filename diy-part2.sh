@@ -14,16 +14,17 @@
 #See the License for the specific language governing permissions and
 #limitations under the License.
 
-# 在 feeds install 和 .config 就位之后运行（工作目录：openwrt 源码根目录）
-#  替换 Golang 和 Rust（必须在 update 之后、install 之前）
+set -euo pipefail
+
+echo '替换jerrykuku的luci argon主题'
+# rm -rf feeds/luci/themes/luci-theme-argon
+# git clone -b master --single-branch https://github.com/jerrykuku/luci-theme-argon feeds/luci/themes/luci-theme-argon
+echo '=========Replace luci theme argon OK!========='
+
 echo '替换golang到1.27.x'
 rm -rf feeds/packages/lang/golang
-git clone --depth=1 -b 27.x --single-branch https://github.com feeds/packages/lang/golang
-
-echo '升级 Rust 语言环境到 1.95.x'
-rm -rf feeds/packages/lang/rust
-git clone --depth=1 -b 1.95.x --single-branch https://github.com/yangxu52/openwrt-rust-backports feeds/packages/lang/rust
-echo '<<< Completed Replace Golang & Rust <<<'
+git clone --depth=1 -b 27.x --single-branch https://github.com/sbwml/packages_lang_golang feeds/packages/lang/golang
+echo '=========Replace golang OK!========='
 
 echo '替换Passwall软件'
 pw_tmp="$(mktemp -d)"
@@ -36,9 +37,17 @@ rm -rf "$pw_tmp"
 trap - EXIT
 echo '=========Replace passwall source OK!========='
 
+echo '修改Passwall检测规则'
+#sed -i 's/socket" "iptables-mod-//g' feeds/luci/applications/luci-app-passwall/root/usr/share/passwall/app.sh
+echo '=========ALTER passwall denpendcies check OK!========='
+
+echo '升级 Rust 语言环境到 1.95.x'
+rm -rf feeds/packages/lang/rust
+git clone --depth=1 -b 1.95.x --single-branch https://github.com/yangxu52/openwrt-rust-backports feeds/packages/lang/rust
+echo '<<< Completed Replace Rust 1.95.x <<<'
+
+echo '刷新本地软件源索引'
 ./scripts/feeds update -i packages
 ./scripts/feeds update -i luci
 
-echo '修改路由器默认后台 IP 为 192.168.10.1'
-sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
-echo '=========Alert Default IP OK!========='
+# set -euo pipefail
