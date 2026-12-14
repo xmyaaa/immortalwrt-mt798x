@@ -21,9 +21,6 @@ grep -qxF 'src-git passwall_packages https://github.com' feeds.conf.default || \
 grep -qxF 'src-git passwall_luci https://github.com' feeds.conf.default || \
   sed -i '1i src-git passwall_luci https://github.com' feeds.conf.default
 
-# 2. 更新所有 feeds
-./scripts/feeds update -a
-
 # 3. 替换 Golang 和 Rust（必须在 update 之后、install 之前）
 echo '替换golang到1.27.x'
 rm -rf feeds/packages/lang/golang
