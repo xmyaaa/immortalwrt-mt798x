@@ -44,8 +44,3 @@ echo '=========Replace passwall source OK!========='
 echo '修改路由器默认后台 IP 为 192.168.10.1'
 sed -i 's/192.168.1.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 echo '=========Alert Default IP OK!========='
-
-echo '刷新本地软件源索引'
-make defconfig
-
-
