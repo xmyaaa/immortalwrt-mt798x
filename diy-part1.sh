@@ -17,12 +17,15 @@
 在 feeds update 之前运行（工作目录：openwrt 源码根目录）
 echo '添加Passwall依赖feeds'
 # 添加 Passwall 依赖 feeds
-grep -qxF 'src-git passwall_packages https://github.com' feeds.conf.default || \
-  sed -i '1i src-git passwall_packages https://github.com' feeds.conf.default
-grep -qxF 'src-git passwall_luci https://github.com' feeds.conf.default || \
-  sed -i '1i src-git passwall_luci https://github.com' feeds.conf.default
+grep -qxF 'src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main' feeds.conf.default || \
+  sed -i '1i src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git;main' feeds.conf.default
+grep -qxF 'src-git passwall_luci https://github.com/Openwrt-Passwall/openwrt-passwall.git;main' feeds.conf.default || \
+  sed -i '1i src-git passwall_luci https://github.com/Openwrt-Passwall/openwrt-passwall.git;main' feeds.conf.default
 echo '=========Add passwall feeds source OK!========='
 
 # 删除现存 helloworld
 # sed -i '/helloworld/d' feeds.conf.default
 sed -i '/^src-git.* helloworld /d' feeds.conf.default
+
+#  更新所有 feeds
+./scripts/feeds update -a
