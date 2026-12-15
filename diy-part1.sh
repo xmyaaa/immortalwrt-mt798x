@@ -25,3 +25,8 @@ echo '=========Add passwall feeds source OK!========='
 
 # 删除现存 helloworld
 sed -i '/helloworld/d' feeds.conf.default
+
+# set -euo pipefail
+rm -rf feeds/passwall_packages/smartdns
+./scripts/feeds 
+update -i && ./scripts/feeds install -a
