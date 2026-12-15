@@ -75,10 +75,11 @@ jobs:
         $GITHUB_WORKSPACE/$DIY_P1_SH
 
     - name: 更新feeds中描述内容
+      working-directory: openwrt
       run: |
-        cd openwrt && ./scripts/feeds update -a
+        ./scripts/feeds update -a
         chmod +x "$GITHUB_WORKSPACE/$DIY_P2_SH"
-        cd openwrt && "$GITHUB_WORKSPACE/$DIY_P2_SH"
+        "$GITHUB_WORKSPACE/$DIY_P2_SH"
          
     - name: Install feeds 安装feeds中描述内容
       run: cd openwrt && ./scripts/feeds install -a
@@ -131,7 +132,7 @@ jobs:
 
     - name: Organize files 整理文件
       id: organize
-      if: env.UPLOAD_FIRMWARE == 'true' && !cancelled()
+      if: success() && env.UPLOAD_FIRMWARE == 'true' && !cancelled()
       run: |
         cd openwrt/bin/targets/*/*
         rm -rf packages
@@ -165,7 +166,7 @@ jobs:
 
     - name: Generate release tag 生成Release标识
       id: tag
-      if: env.UPLOAD_RELEASE == 'true' && !cancelled()
+      if: success() && steps.organize.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
         echo "::set-output name=release_tag::$(date +"%Y.%m.%d-%H%M")"
         touch release.txt
@@ -175,7 +176,7 @@ jobs:
 
     - name: Upload firmware to release 发布到Release
       uses: softprops/action-gh-release@v1
-      if: steps.tag.outputs.status == 'success' && !cancelled()
+      if: success() && steps.tag.outputs.status == 'success' && !cancelled()
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       with:
@@ -191,7 +192,7 @@ jobs:
 
     - name: Remove old Releases 移除旧的Realeases
       uses: dev-drprasad/delete-older-releases@v0.1.0
-      if: env.UPLOAD_RELEASE == 'true' && !cancelled()
+      if: success() && env.UPLOAD_RELEASE == 'true' && !cancelled()
       with:
         keep_latest: 8
         delete_tags: true
