@@ -50,7 +50,3 @@ echo '刷新本地软件源索引'
 ./scripts/feeds update -i packages
 ./scripts/feeds update -i luci
 
-# set -euo pipefail
-rm -rf feeds/passwall_packages/smartdns
-./scripts/feeds 
-update -i && ./scripts/feeds install -a
