@@ -28,5 +28,5 @@ sed -i '/helloworld/d' feeds.conf.default
 
 # set -euo pipefail
 rm -rf feeds/passwall_packages/smartdns
-./scripts/feeds 
+
 
