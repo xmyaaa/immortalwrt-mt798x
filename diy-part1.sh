@@ -27,6 +27,6 @@ echo '=========Add passwall feeds source OK!========='
 sed -i '/helloworld/d' feeds.conf.default
 
 # set -euo pipefail
-rm -rf feeds/passwall_packages/smartdns
+# rm -rf feeds/passwall_packages/smartdns
 
 
