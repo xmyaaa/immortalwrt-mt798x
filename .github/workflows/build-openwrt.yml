@@ -13,11 +13,6 @@ name: cmcc-rax3000m_hanwckf-immortalwrt
 on:
   repository_dispatch:
   workflow_dispatch:
-    inputs:
-      ssh:
-        description: 'SSH connection to Actions'
-        required: false
-        default: 'false'
 
 permissions:
   contents: write
@@ -35,51 +30,56 @@ env:
   UPLOAD_COWTRANSFER: false
   UPLOAD_WETRANSFER: false
   UPLOAD_RELEASE: true
-  TZ: Asia/Shanghai
-
+  TIME_ZONE: Asia/Shanghai
+  COMPILE_DEPENDS: ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential
+    bzip2 ccache cmake cpio curl device-tree-compiler fastjar flex gawk gettext gcc-multilib g++-multilib
+    git gperf haveged help2man intltool libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev libgmp3-dev
+    libltdl-dev libmpc-dev libmpfr-dev libncurses5-dev libncursesw5-dev libpython3-dev libreadline-dev
+    libssl-dev libtool lrzsz mkisofs msmtp ninja-build p7zip p7zip-full patch pkgconf python2.7 python3
+    python3-pyelftools python3-setuptools qemu-utils rsync scons squashfs-tools subversion swig texinfo
+    uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev
 jobs:
   build:
     runs-on: ubuntu-22.04
 
     steps:
-    - name: Checkout 签出工作区
-      uses: actions/checkout@v7
+      - name: 签出工作区
+        uses: actions/checkout@v7
 
-    - name: Initialization environment 初始化编译环境
-      env:
-        DEBIAN_FRONTEND: noninteractive
-      run: |
-        # sudo rm -rf /etc/apt/sources.list.d/* /usr/share/dotnet /usr/local/lib/android /opt/ghc
-        # sudo -E apt-get -qq update
-        # sudo -E apt-get -qq install $(curl -fsSL git.io/depends-ubuntu-2004)
-        # sudo -E apt-get -qq autoremove --purge
-        # sudo -E apt-get -qq clean
-        sudo apt update -y
-        sudo apt full-upgrade -y
-        sudo apt install -y ack antlr3 asciidoc autoconf automake autopoint binutils bison \
-          build-essential bzip2 ccache clang clangd cmake cpio curl device-tree-compiler ecj \
-          fastjar flex gawk gettext gcc-multilib g++-multilib git gperf haveged help2man intltool \
-          lib32gcc-s1 libc6-dev-i386 libelf-dev libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev \
-          libncurses5-dev libncursesw5 libncursesw5-dev libreadline-dev libssl-dev libtool lld lldb lrzsz mkisofs \
-          msmtp nano ninja-build p7zip p7zip-full patch pkgconf python2.7 python3 python3-pip python3-ply qemu-utils re2c \
-          rsync scons squashfs-tools subversion swig texinfo uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev
-        sudo timedatectl set-timezone "$TZ"
-        sudo mkdir -p /workdir
-        sudo chown $USER:$GROUPS /workdir
+      - name: 初始化编译环境
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -rf /etc/apt/sources.list.d/* /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo -E apt -qq update
+          sudo -E apt -qq full-upgrade -y
+          sudo -E apt -qq install -y $COMPILE_DEPENDS
+          sudo -E apt -qq autoremove --purge
+          sudo -E apt -qq clean
+          sudo timedatectl set-timezone "$TIME_ZONE"
+          sudo mkdir -p /workdir
+          sudo chown $USER:$GROUPS /workdir
 
-    - name: Clone source code 拉取源代码
-      working-directory: /workdir
-      run: |
-        df -hT $PWD
-        git clone $REPO_URL -b $REPO_BRANCH openwrt
-        ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
+      - name: 拉取源代码
+        working-directory: /workdir
+        run: |
+          df -hT $PWD
+          git clone -b $REPO_BRANCH --single-branch $REPO_URL openwrt
+          ln -sf /workdir/openwrt $GITHUB_WORKSPACE/openwrt
 
-    - name: 加载自定义feeds文件
-      run: |
-        [ -e $FEEDS_CONF ] && mv $FEEDS_CONF openwrt/feeds.conf.default
-        chmod +x $DIY_P1_SH
-        cd openwrt
-        $GITHUB_WORKSPACE/$DIY_P1_SH
+      - name: 尝试获取缓存
+        uses: stupidloud/cachewrtbuild@main
+        with:
+          ccache: 'true'
+          mixkey: 'mt7981-mtwifi-cal-v2'
+          prefix: ${{ github.workspace }}/openwrt
+
+      - name: 加载自定义feeds文件
+        run: |
+          [ -e $FEEDS_CONF_FILE ] && mv $FEEDS_CONF_FILE openwrt/feeds.conf.default
+          chmod +x $MOD_PART1_SH
+          cd openwrt
+          $GITHUB_WORKSPACE/$MOD_PART1_SH
 
     - name: 更新feeds中描述内容
       run:  
@@ -100,21 +100,14 @@ jobs:
         cd openwrt
         $GITHUB_WORKSPACE/$DIY_P3_SH
 
-    - name: SSH connection to Actions
-      uses: P3TERX/ssh2actions@v1.0.0
-      if: (github.event.inputs.ssh == 'true' && github.event.inputs.ssh  != 'false') || contains(github.event.action, 'ssh')
-      env:
-        TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-
-    - name: Download package 下载编译所需依赖文件
-      id: package
-      run: |
-        cd openwrt
-        make defconfig
-        make download -j8
-        find dl -size -1024c -exec ls -l {} \;
-        find dl -size -1024c -exec rm -f {} \;
+      - name: 下载编译所需依赖文件
+        id: package
+        run: |
+          cd openwrt
+          make defconfig
+          make download -j8
+          find dl -size -1024c -exec ls -l {} \;
+          find dl -size -1024c -exec rm -f {} \;
 
     - name: Compile the firmware 编译固件
       id: compile
