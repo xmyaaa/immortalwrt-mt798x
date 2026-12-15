@@ -14,6 +14,8 @@
 #See the License for the specific language governing permissions and
 #limitations under the License.
 
+set -euo pipefail
+
 echo '替换jerrykuku的luci argon主题'
 # rm -rf feeds/luci/themes/luci-theme-argon
 # git clone -b master --single-branch https://github.com/jerrykuku/luci-theme-argon feeds/luci/themes/luci-theme-argon
@@ -24,12 +26,11 @@ rm -rf feeds/packages/lang/golang
 git clone -b 27.x --single-branch https://github.com/sbwml/packages_lang_golang feeds/packages/lang/golang
 echo '=========Replace golang OK!========='
 
-echo '替换Passwall软件'
-rm -rf feeds/luci/applications/luci-app-passwall/*
-git clone -b main --single-branch https://github.com/xiaorouji/openwrt-passwall passwall
-mv passwall/luci-app-passwall/* feeds/luci/applications/luci-app-passwall/
-rm -rf passwall
-echo '=========Replace passwall source OK!========='
+echo '校验 PassWall 界面与核心依赖 feeds'
+test -d feeds/passwall/luci-app-passwall
+test -d feeds/passwall_packages
+find feeds/passwall_packages -name Makefile -type f -print -quit | grep -q .
+echo '=========PassWall feeds source OK!========='
 
 echo '升级 Rust 语言环境到 1.95.x'
 rm -rf feeds/packages/lang/rust
