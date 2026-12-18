@@ -1,0 +1,145 @@
+name: immortalwrt-25.12-imagebuilder-rax3000m
+
+# 警告：这个工作流编出来的是 "OpenWrt U-Boot 布局" 的 .itb 固件（UBI 里是 fit 卷，设备树没有 NMBM）。
+# 它不能在带 NMBM 的 U-Boot（你现在这台路由器的 U-Boot）上启动，除非先换掉 BL2 和 FIP。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "ImmortalWrt 版本号"
+        default: "25.12.2"
+        required: true
+      profile:
+        description: "设备 profile"
+        default: "cmcc_rax3000m"
+        required: true
+      extra_pkgs:
+        description: "可选：额外软件包名，空格分隔"
+        default: ""
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  # 基础包：缺任何一个就让编译失败
+  CORE_PKGS: >-
+    luci luci-i18n-base-zh-cn
+    luci-app-ttyd luci-i18n-ttyd-zh-cn
+    luci-app-ddns luci-i18n-ddns-zh-cn
+    luci-app-upnp luci-i18n-upnp-zh-cn
+    luci-proto-wireguard kmod-wireguard wireguard-tools
+    kmod-nft-tproxy kmod-nft-socket kmod-tun
+    ca-bundle curl unzip tar
+    block-mount kmod-usb3 kmod-usb-storage kmod-usb-storage-uas
+    kmod-fs-ext4 kmod-fs-vfat kmod-fs-ntfs3 kmod-fs-exfat
+    e2fsprogs f2fsck mkf2fs
+    mt7981-wo-firmware
+
+  # 你要的插件：缺哪个会自动剔除并在摘要里列出，不会悄悄丢掉
+  WANT_PKGS: >-
+    luci-app-vlmcsd luci-i18n-vlmcsd-zh-cn vlmcsd
+    zerotier luci-app-zerotier luci-i18n-zerotier-zh-cn
+    luci-app-passwall luci-i18n-passwall-zh-cn
+    luci-proto-ipv6 odhcp6c odhcpd-ipv6only
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: 安装依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential zstd wget curl python3 gawk file rsync xz-utils
+
+      - name: 下载并校验 ImmortalWrt ImageBuilder
+        env:
+          VER: ${{ inputs.version }}
+        run: |
+          BASE="https://downloads.immortalwrt.org/releases/${VER}/targets/mediatek/filogic"
+          FILE=$(curl -fsSL "$BASE/" | grep -oE 'immortalwrt-imagebuilder-[A-Za-z0-9._-]+\.tar\.(zst|xz)' | head -n1)
+          test -n "$FILE" || { echo "::error::在 $BASE 找不到 ImageBuilder，请核对版本号"; exit 1; }
+          wget -q "$BASE/$FILE"
+          wget -q "$BASE/sha256sums"
+          sha256sum -c sha256sums --ignore-missing
+          tar -xf "$FILE"
+          rm -f "$FILE"
+          mv immortalwrt-imagebuilder-*/ ib
+
+      - name: 确认 profile 存在
+        working-directory: ib
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          make info | tee info.txt
+          {
+            echo "### 本版本里和 RAX3000M 有关的 profile"
+            grep -i rax3000m info.txt | sed 's/^/- /'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -q "^${PROFILE}:" info.txt || { echo "::error::profile ${PROFILE} 不存在"; exit 1; }
+
+      - name: 编译（缺的非基础包自动剔除并重试一次）
+        working-directory: ib
+        env:
+          PROFILE: ${{ inputs.profile }}
+          EXTRA: ${{ inputs.extra_pkgs }}
+        run: |
+          set -o pipefail
+          build() { make image PROFILE="$PROFILE" PACKAGES="-dnsmasq dnsmasq-full $1" 2>&1 | tee "$2"; }
+          if ! build "$CORE_PKGS $WANT_PKGS $EXTRA" build.log; then
+            # apk 缺包时的报错形如：  foo (no such package):
+            MISSING=$(grep -oE '^[[:space:]]+[A-Za-z0-9._+-]+ \(no such package\)' build.log | awk '{print $1}' | sort -u | tr '\n' ' ')
+            if [ -z "$MISSING" ]; then
+              echo "::error::编译失败，并且不是缺包造成的，请看 build.log"
+              exit 1
+            fi
+            echo "缺失的包：$MISSING"
+            FAIL=0
+            for m in $MISSING; do
+              case " $CORE_PKGS " in *" $m "*) echo "::error::基础包缺失：$m"; FAIL=1 ;; esac
+            done
+            [ "$FAIL" = 0 ] || exit 1
+            KEEP=""
+            for p in $WANT_PKGS $EXTRA; do
+              case " $MISSING " in *" $p "*) ;; *) KEEP="$KEEP $p" ;; esac
+            done
+            echo "MISSING_WANT=$MISSING" >> "$GITHUB_ENV"
+            build "$CORE_PKGS $KEEP" build-retry.log
+          fi
+
+      - name: 校验产物与包清单
+        working-directory: ib
+        env:
+          PROFILE: ${{ inputs.profile }}
+          EXTRA: ${{ inputs.extra_pkgs }}
+        run: |
+          OUT=bin/targets/mediatek/filogic
+          ls -lh $OUT
+          IMG=$(ls $OUT/*-${PROFILE}-squashfs-sysupgrade.*)
+          test -s "$IMG"
+          (cd $OUT && sha256sum "$(basename "$IMG")" | tee image.sha256)
+          MAN=$(ls $OUT/*.manifest | head -n1)
+          {
+            echo "## 固件校验"
+            echo "固件文件：$(basename "$IMG")，大小 $(stat -c %s "$IMG") 字节"
+            echo
+            echo "> **警告**：这是 OpenWrt U-Boot 布局（fit 卷，无 NMBM）的固件。不能在带 NMBM 的 U-Boot 上启动，刷前请确认你的 U-Boot。"
+            echo
+            echo "### 要求的包：已进入固件"
+            for p in $CORE_PKGS $WANT_PKGS $EXTRA; do grep "^$p - " "$MAN" | sed 's/^/- /'; done
+            echo
+            echo "### 要求的包：**没有进入固件**"
+            for p in $CORE_PKGS $WANT_PKGS $EXTRA; do grep -q "^$p - " "$MAN" || echo "- $p"; done
+          } | tee final-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 上传固件
+        uses: actions/upload-artifact@v4
+        with:
+          name: rax3000m-immortalwrt-${{ inputs.version }}-${{ inputs.profile }}-OpenWrtUBootLayout
+          path: |
+            ib/bin/targets/mediatek/filogic/*
+            ib/build.log
+            ib/build-retry.log
+            ib/info.txt
+            ib/final-report.md
