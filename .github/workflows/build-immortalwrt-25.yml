@@ -46,7 +46,7 @@ env:
     luci-app-passwall luci-i18n-passwall-zh-cn
     luci-proto-ipv6 odhcp6c odhcpd-ipv6only
     luci-app-samba4 luci-i18n-samba4-zh-cn
-    v2ray-geoip v2ray-geosite
+    v2ray-geoip v2ray-geosite simple-obfs-client
     
 
 jobs:
